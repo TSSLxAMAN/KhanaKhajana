@@ -644,23 +644,6 @@
         class="flex col-span-2 items-center p-3 rounded-lg cursor-pointer hover:bg-orange-50"
       >
         <input
-          id="payment-cod"
-          type="radio"
-          name="payment"
-          style="accent-color: #f97316"
-          value="COD"
-          class="w-4 h-4 text-orange-600 focus:ring-orange-500"
-        />
-        <label
-          for="payment-cod"
-          class="w-full ms-2 text-sm font-medium text-gray-900 cursor-pointer"
-          >Cash on Delivery</label
-        >
-      </div>
-      <div
-        class="flex col-span-2 items-center p-3 rounded-lg cursor-pointer hover:bg-orange-50"
-      >
-        <input
           id="payment-upi"
           type="radio"
           name="payment"
@@ -940,7 +923,7 @@
           "X-CSRFToken": "{{ csrf_token }}",
         },
         body: JSON.stringify({ query: cuisine_item }),
-      })  
+      })
         .then((response) => response.json())
         .then((response) => {
           cart_item_quantity = document.getElementById(
@@ -1381,10 +1364,10 @@
     const paymentSelected = document.querySelector(
       'input[name="payment"]:checked'
     );
-    if (paymentSelected && paymentSelected.value === "UPI") { 
+    if (paymentSelected && paymentSelected.value === "UPI") {
       const now = new Date();
-      console.log(now)
-      
+      console.log(now);
+
       fetch("/create_razorpay_order/", {
         method: "POST",
         headers: {
@@ -1417,9 +1400,8 @@
             alert("Failed to create Razorpay order.");
           }
         });
-        const now2 = new Date();
-        console.log(now2)
-  
+      const now2 = new Date();
+      console.log(now2);
     }
   });
 

@@ -8,11 +8,10 @@ from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.db.models import Sum, Avg
 
-from .utils import send_otp_via_sms
 
 from .forms import CustomSetPasswordForm
 from .forms import SetAddressForm, SetMobileForm
-from KhanaKhajana.celery import send_otp_sms_async
+from .utils import send_otp_via_sms
 from .models import *
 
 from adminapp.models import Cuisine, UserProfile, OrderCreated, OrderItem
@@ -20,6 +19,7 @@ from adminapp.models import Cuisine, UserProfile, OrderCreated, OrderItem
 import json
 import razorpay
 import random
+import datetime
 
 client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
 
@@ -29,6 +29,7 @@ def homepage(request):
 
 def cuisine(request):
     cuisines = Cuisine.objects.all()
+    print(cuisines)
     return render(request, 'home/cuisine.html',{"cuisines":cuisines})
 
 def fetch_cuisine_btn(request):
@@ -91,7 +92,7 @@ def cancel_order_by_user(request):
 @never_cache
 @login_required(login_url='/accounts/login')
 def dashboard(request):
-    if request.user.username == 'admin':
+    if request.user.is_active and (request.user.is_staff or request.user.is_superuser):
         return redirect('adminDashboard')
     
     if hasattr(request.user, 'driver_profile') and request.user.driver_profile.role == "driver":
@@ -362,8 +363,6 @@ def create_razorpay_order(request):
             return JsonResponse({"success": False, "error": "Cart not found."})
     return JsonResponse({"success": False, "error": "Invalid request."})
 
-import datetime
-
 @login_required(login_url='/accounts/login')
 def payment_success(request):
     current_time3 = datetime.datetime.now()
@@ -406,7 +405,7 @@ def payment_success(request):
         current_time = datetime.datetime.now()
         print(current_time)
 
-        send_otp_sms_async.delay(mobile_number, otp)
+        send_otp_via_sms(mobile_number, otp)
 
         current_time2 = datetime.datetime.now()
         print(current_time2)
@@ -457,7 +456,7 @@ def create_cod_order(request):
             user_cart.save()
             cart_items.delete()
 
-            send_otp_sms_async.delay(mobile_number, otp)
+            send_otp_via_sms(mobile_number, otp)
 
             return JsonResponse({"success": True})
         except UserCart.DoesNotExist:

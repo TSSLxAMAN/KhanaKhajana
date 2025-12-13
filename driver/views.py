@@ -1,9 +1,16 @@
 from django.shortcuts import render, redirect,get_object_or_404
+from django.contrib.auth.decorators import login_required, user_passes_test
+
+
+def _is_driver(user):
+    return user.is_active and hasattr(user, 'driver_profile') and getattr(user.driver_profile, 'role', '') == 'driver'
 from adminapp.models import OrderCreated
 from django.utils import timezone
 from django.db.models import Sum
 
 # Create your views here.
+@login_required(login_url='/accounts/login')
+@user_passes_test(_is_driver, login_url='/accounts/login')
 def driverDashboard(request):
     driver = request.user.driver_profile 
     driver_deliveries = OrderCreated.objects.filter(delivered_by=driver, is_delivered=False)
@@ -13,6 +20,8 @@ def driverDashboard(request):
         )['total'] or 0
     return render(request, 'driver/driverDashboard.html',{'total_assigned':total_assigned,'total_earnings':total_earnings})
 
+@login_required(login_url='/accounts/login')
+@user_passes_test(_is_driver, login_url='/accounts/login')
 def pendingDelivery(request,order_id=None):
     if order_id:
         pendingOrder = OrderCreated.objects.get(id=order_id,is_delivered=False)
@@ -23,6 +32,8 @@ def pendingDelivery(request,order_id=None):
         print(driver_deliveries)
     return render(request, 'driver/pendingDelivery.html', {'driver_deliveries':driver_deliveries})
 
+@login_required(login_url='/accounts/login')
+@user_passes_test(_is_driver, login_url='/accounts/login')
 def deliveredOrders(request, order_id=None):
     if order_id:
         # Show particular delivered order details
@@ -52,6 +63,8 @@ def deliveredOrders(request, order_id=None):
         }
         
         return render(request, 'driver/deliveryCompleted.html', context)
+@login_required(login_url='/accounts/login')
+@user_passes_test(_is_driver, login_url='/accounts/login')
 def verifyOTP(request,order_id):   
     if request.method == 'POST':
         otp = request.POST.get('delivery_otp')

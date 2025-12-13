@@ -1,7 +1,11 @@
 from django.shortcuts import render, redirect
 from django.shortcuts import get_object_or_404
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
+
+
+def _is_admin(user):
+    return user.is_active and (user.is_staff or user.is_superuser)
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.utils import timezone
@@ -15,7 +19,7 @@ from django.db.models.functions import TruncDate
 from django.utils.timezone import now
 from xhtml2pdf import pisa
 
-from KhanaKhajana.celery import send_driver_email
+# Celery removed: send emails synchronously via Django's send_mail
 from .forms import Cuisine_Form, DriverForm
 from .models import *
 
@@ -23,7 +27,7 @@ import json
 
 # Create your views here.
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def adminDashboard(request):
     cuisines = Cuisine.objects.all()
     total_revenue = OrderCreated.objects.filter(is_paid=True).aggregate(
@@ -59,13 +63,13 @@ def adminDashboard(request):
     })
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def ordersCompleted(request,order_id=None):
     completed_orders = OrderCreated.objects.filter(is_delivered=True).order_by('-delivered_at')
     return render(request, 'adminapp/ordersCompleted.html', {'completed_orders':completed_orders})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def pendingOrders(request, order_id=None):
     if order_id:
         pendingOrder = OrderCreated.objects.get(id=order_id)
@@ -76,13 +80,13 @@ def pendingOrders(request, order_id=None):
         return render(request, 'adminapp/pendingOrders.html', {'pendingOrders':pendingOrders})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def cancelledOrders(request):
     cancelled_order = OrderCreated.objects.filter(is_cancelled=True).order_by('-delivered_at')
     return render(request, 'adminapp/cancelledOrders.html',{'cancelled_order':cancelled_order})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def cancel_order(request,order_id):
     order = OrderCreated.objects.get(id=order_id)
     order.is_cancelled = True
@@ -90,7 +94,7 @@ def cancel_order(request,order_id):
     return redirect('pendingOrders')
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def addCusine(request):
     if request.method == 'POST':
         form = Cuisine_Form(request.POST, request.FILES)
@@ -103,7 +107,7 @@ def addCusine(request):
     return render(request, 'adminapp/addCusine.html', {'form': form})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def addDriver(request):
     drivers = Driver.objects.all()
     if request.method == 'POST':
@@ -118,7 +122,7 @@ def addDriver(request):
     return render(request, 'adminapp/addDriver.html',{'drivers':drivers,'form':driver_form})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def revenue(request):
     today = now().date()
     month = today.month
@@ -178,7 +182,7 @@ def revenue(request):
     return render(request, 'adminapp/revenue.html', context)
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def editCuisine(request,cuisine_id):
     if request.method == 'GET':
         try:
@@ -198,7 +202,7 @@ def editCuisine(request,cuisine_id):
             return JsonResponse({'error':'Cuisine not found'})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def editDriver(request,driver_id):
     if request.method == 'GET':
         try:
@@ -220,7 +224,7 @@ def editDriver(request,driver_id):
             return JsonResponse({'error':'Cuisine not found'})
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def start_prepration(request):
     if request.method == "POST":
         try:
@@ -238,7 +242,7 @@ def start_prepration(request):
     return JsonResponse({'error': 'Invalid request'}, status=400)
 
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def complete_cooking(request):
     if request.method == "POST":
         try:
@@ -260,7 +264,7 @@ def complete_cooking(request):
 
 import datetime
 @never_cache
-@login_required(login_url='/accounts/login')
+@user_passes_test(_is_admin, login_url='/accounts/login')
 def send_for_delivery(request):
     now = datetime.datetime.now()
     print(now.time())
@@ -292,9 +296,9 @@ def send_for_delivery(request):
                 Regards,
                 Delivery Management Team
             """
-            print("Sending email task...")
-            task_result = send_driver_email.delay(subject, message, 'ramdomlassi@gmail.com', [driver.driver_email])
-            print("Task queued:", task_result)
+            print("Sending email synchronously...")
+            send_mail(subject, message, 'ramdomlassi@gmail.com', [driver.driver_email])
+            print("Email sent")
 
             now2 = datetime.datetime.now()
             print(now2.time())
@@ -314,6 +318,7 @@ def send_for_delivery(request):
 
 
 def generate_receipt_pdf(request, order_id):
+
     order = get_object_or_404(OrderCreated, id=order_id)
     items = OrderItem.objects.filter(order=order)
 
@@ -331,3 +336,4 @@ def generate_receipt_pdf(request, order_id):
     if pisa_status.err:
         return HttpResponse('Error generating PDF receipt', status=500)
     return response
+
